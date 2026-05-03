@@ -12,16 +12,16 @@ interface ButtonProps {
 }
 
 const variantStyles: Record<Variant, string> = {
-  primary: "bg-indigo-600 text-white hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 shadow-sm",
-  secondary: "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700",
-  ghost: "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800",
-  danger: "bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600 shadow-sm",
+  primary: "bg-gradient-to-br from-[#C5A059] to-[#D4B06A] text-[#08080D] hover:shadow-[0_0_16px_rgba(197,160,89,0.25)] shadow-sm",
+  secondary: "bg-[#16161F] text-[#E8E6F0] hover:bg-[#1E1E2A] border border-[#1E1E2A]",
+  ghost: "text-[#6B6880] hover:bg-[#111118] hover:text-[#E8E6F0]",
+  danger: "bg-[#B07A7A] text-[#08080D] hover:bg-[#C08A8A] shadow-sm",
 };
 
 const sizeStyles: Record<Size, string> = {
   sm: "px-2.5 py-1.5 text-xs rounded-md min-h-[36px]",
-  md: "px-4 py-2 text-sm rounded-lg min-h-[44px]",
-  lg: "px-6 py-3 text-base rounded-lg min-h-[52px]",
+  md: "px-4 py-2 text-sm rounded-lg min-h-[40px]",
+  lg: "px-6 py-3 text-base rounded-lg min-h-[48px]",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -30,7 +30,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       whileHover: disabled ? undefined : { scale: 1.02 },
       whileTap: disabled ? undefined : { scale: 0.98 },
       transition: { duration: 0.15, ease: "easeOut" as const },
-      className: `inline-flex items-center justify-center gap-2 font-medium transition-colors cursor-pointer ${variantStyles[variant]} ${sizeStyles[size]} ${disabled || loading ? "opacity-50 cursor-not-allowed" : ""} ${className}`,
+      className: `inline-flex items-center justify-center gap-2 font-medium transition-all cursor-pointer ${variantStyles[variant]} ${sizeStyles[size]} ${disabled || loading ? "opacity-50 cursor-not-allowed" : ""} ${className}`,
       disabled: disabled || loading,
       onClick,
       type,

@@ -1,263 +1,337 @@
 "use client";
-import { useEffect, useState, useMemo, Suspense, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useTimer } from "@/hooks/useTimer";
-import { useTimerSync } from "@/hooks/useTimerSync";
-import { useProjectStore } from "@/stores/project-store";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
-import { LongPressButton } from "@/components/ui/LongPressButton";
-import { RecordSummaryDialog } from "@/components/timer/RecordSummaryDialog";
-import { TimerSidebar } from "@/components/layout/TimerSidebar";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ProjectIcon } from "@/components/ui/ProjectIcon";
+import { timeRecordRepo } from "@/lib/data-layer";
+import { useProjectStore } from "@/stores/project-store";
+import { useRefreshStore } from "@/stores/refresh-store";
 import { formatDuration } from "@/lib/timer-utils";
-import { useSearchParams } from "next/navigation";
-import type { TimerMode } from "@/types";
+import { PieChart, Pie, Cell, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
+import { useRouter } from "next/navigation";
+import type { StatsCard, DistributionItem } from "@/types";
 
-function TimerDigit({ value }: { value: string }) {
+/* ── SVG icon paths ─────────────────────────────────── */
+
+function SunIcon() {
   return (
-    <motion.span
-      key={value}
-      initial={{ scale: 1 }}
-      animate={{ scale: [1, 1.02, 1] }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-      className="inline-block tabular-nums"
-    >
-      {value}
-    </motion.span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#C5A059]">
+      <circle cx="12" cy="12" r="5" />
+      <line x1="12" y1="1" x2="12" y2="3" />
+      <line x1="12" y1="21" x2="12" y2="23" />
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+      <line x1="1" y1="12" x2="3" y2="12" />
+      <line x1="21" y1="12" x2="23" y2="12" />
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+    </svg>
   );
 }
 
-function TimerContent() {
-  const searchParams = useSearchParams();
-  const timer = useTimer();
-  useTimerSync();
-  const { projects, loadProjects } = useProjectStore();
-  const [mode, setMode] = useState<TimerMode>("STOPWATCH");
-  const [displayTime, setDisplayTime] = useState("00:00:00");
-  const [showSummary, setShowSummary] = useState(false);
-  const [recordNote, setRecordNote] = useState("");
-  const [lastRecord, setLastRecord] = useState<{
-    projectId: string; projectName: string; projectIcon: string; projectColor: string;
-    duration: number; mode: TimerMode; startTime: string; endTime: string;
-  } | null>(null);
-
-  useEffect(() => { loadProjects(); }, []);
-
-  const activeProjects = useMemo(
-    () => projects.filter(p => !p.deletedAt && !p.isArchived),
-    [projects]
-  );
-
-  useEffect(() => {
-    const presetProjectId = searchParams.get("projectId");
-    if (presetProjectId && !timer.projectId) {
-      const project = projects.find(p => p.id === presetProjectId);
-      if (project) timer.start(project.id, project.name, mode);
-    }
-  }, [projects]);
-
-  useEffect(() => {
-    if (timer.status !== "running") {
-      const secs = timer.elapsedBeforePause;
-      setDisplayTime(formatDuration(secs, true));
-      return;
-    }
-    const interval = setInterval(() => {
-      const { elapsed } = timer.tick(Date.now());
-      setDisplayTime(formatDuration(elapsed, true));
-    }, 200);
-    return () => clearInterval(interval);
-  }, [timer.status, timer.elapsedBeforePause, timer.startTime]);
-
-  const selectedProject = projects.find(p => p.id === timer.projectId);
-
-  const handleSelectProject = useCallback(async (id: string, name: string) => {
-    if (timer.status === "idle") {
-      timer.start(id, name, mode);
-      setDisplayTime("00:00:00");
-      return;
-    }
-    if (timer.status === "running" || timer.status === "paused") {
-      const result = await timer.handleStop();
-      if (result) {
-        const endTime = new Date().toISOString();
-        const startTime = new Date(Date.now() - result.duration * 1000).toISOString();
-        setLastRecord({
-          projectId: result.projectId,
-          projectName: selectedProject?.name || timer.projectName || "",
-          projectIcon: selectedProject?.icon || "📁",
-          projectColor: selectedProject?.color || "#6366F1",
-          duration: result.duration,
-          mode: result.mode,
-          startTime,
-          endTime,
-        });
-        setRecordNote("");
-        setShowSummary(true);
-      }
-      timer.start(id, name, mode);
-      setDisplayTime("00:00:00");
-    }
-  }, [timer, mode, selectedProject]);
-
-  const handleStop = useCallback(async () => {
-    const result = await timer.handleStop();
-    if (!result) return;
-    const endTime = new Date().toISOString();
-    const startTime = new Date(Date.now() - result.duration * 1000).toISOString();
-    setLastRecord({
-      projectId: result.projectId,
-      projectName: selectedProject?.name || timer.projectName || "",
-      projectIcon: selectedProject?.icon || "📁",
-      projectColor: selectedProject?.color || "#6366F1",
-      duration: result.duration,
-      mode: result.mode,
-      startTime,
-      endTime,
-    });
-    setRecordNote("");
-    setShowSummary(true);
-  }, [timer, selectedProject]);
-
-  const handleSaveRecord = useCallback(async () => {
-    if (!lastRecord) return;
-    const { timeRecordRepo } = await import("@/lib/data-layer");
-    const records = await timeRecordRepo.getAll();
-    const existing = records.find(
-      r => r.startTime === lastRecord.startTime && r.projectId === lastRecord.projectId
-    );
-    if (existing) {
-      await import("@/lib/db").then(m => m.db.timeRecords.update(existing.id, { note: recordNote }));
-    }
-    setShowSummary(false);
-    setRecordNote("");
-    setLastRecord(null);
-  }, [lastRecord, recordNote]);
-
+function CalendarWeekIcon() {
   return (
-    <div className="flex h-full">
-      <motion.div
-        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
-        className="flex-1 p-4 md:p-6 max-w-lg mx-auto space-y-6"
-      >
-        <AnimatePresence mode="wait">
-          {timer.status === "idle" ? (
-            <motion.div key="idle" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-6">
-              <div className="text-center">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">⏱️ 开始专注</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">从右侧选择项目开始计时</p>
-              </div>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#C5A059]">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <path d="M8 14h2v2H8z" />
+      <path d="M14 14h2v2h-2z" />
+      <path d="M8 18h2v2H8z" />
+      <path d="M14 18h2v2h-2z" />
+      <path d="M11 14h2v2h-2z" />
+    </svg>
+  );
+}
 
-              {!timer.projectId && (
-                <div className="flex items-center justify-center p-6 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-                  <p className="text-sm text-slate-400">👈 请在右侧选择项目</p>
-                </div>
-              )}
+function CalendarMonthIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#C5A059]">
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
 
-              <Tabs defaultValue="STOPWATCH">
-                <TabsList className="w-full justify-center">
-                  <TabsTrigger value="STOPWATCH" className="cursor-pointer" onClick={() => setMode("STOPWATCH")}>
-                    ⏱️ 正计时
-                  </TabsTrigger>
-                  <TabsTrigger value="POMODORO" className="cursor-pointer" onClick={() => setMode("POMODORO")}>
-                    🍅 番茄钟
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
+function FlameIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#C5A059]">
+      <path d="M12 21c4-4 6-7 6-11a6 6 0 0 0-12 0c0 4 2 7 6 11z" />
+      <path d="M12 21V11" />
+    </svg>
+  );
+}
 
-              <Button size="lg" className="w-full" disabled={!timer.projectId}
-                onClick={() => timer.start(selectedProject?.id || "", selectedProject?.name || "", mode)}>
-                开始专注
-              </Button>
-            </motion.div>
-          ) : (
-            <motion.div key="running" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-6 text-center">
-              <div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {selectedProject?.icon} {selectedProject?.name}
-                </p>
-                {timer.mode === "POMODORO" && (
-                  <span className={`inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-medium ${
-                    timer.pomodoroPhase === "work"
-                      ? "bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-300"
-                      : "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300"
-                  }`}>
-                    {timer.pomodoroPhase === "work" ? "🍅 工作中" : "☕ 休息中"}
-                  </span>
-                )}
-              </div>
+function TrophyIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#C5A059]">
+      <path d="M6 9H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h2" />
+      <path d="M18 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-2" />
+      <path d="M6 3h12v6a6 6 0 0 1-12 0V3z" />
+      <path d="M12 15v6" />
+      <path d="M8 21h8" />
+    </svg>
+  );
+}
 
-              <div className="font-timer text-6xl md:text-8xl font-bold text-slate-900 dark:text-slate-100 tracking-tight select-none">
-                {displayTime.split("").map((char, i) => (
-                  <TimerDigit key={i} value={char} />
-                ))}
-              </div>
+function PieChartIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#C5A059]">
+      <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+      <path d="M22 12A10 10 0 0 0 12 2v10z" />
+    </svg>
+  );
+}
 
-              {timer.mode === "POMODORO" && (
-                <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <motion.div
-                    className={`h-full rounded-full ${timer.pomodoroPhase === "work" ? "bg-rose-500" : "bg-emerald-500"}`}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${(() => {
-                      const { elapsed, phaseDuration } = timer.tick(Date.now());
-                      return phaseDuration > 0 ? Math.min((elapsed / phaseDuration) * 100, 100) : 0;
-                    })()}%` }}
-                    transition={{ duration: 0.5 }}
-                  />
-                </div>
-              )}
+function LightningIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-[#C5A059]">
+      <path d="M13 2L4 12h6l-2 10 9-10h-6l2-10z" />
+    </svg>
+  );
+}
 
-              <div className="flex flex-col gap-3">
-                {timer.status === "running" ? (
-                  <Button variant="secondary" size="lg" onClick={timer.pause}>⏸️ 暂停</Button>
-                ) : (
-                  <Button size="lg" onClick={timer.resume}>▶️ 继续</Button>
-                )}
-                <LongPressButton
-                  onClick={handleStop}
-                  duration={2000}
-                  className="w-full py-4 rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold text-lg"
-                >
-                  ⏹️ 停止
-                </LongPressButton>
-                {timer.mode === "POMODORO" && timer.pomodoroPhase === "break" && (
-                  <Button variant="ghost" onClick={timer.skipBreak}>⏭️ 跳过休息</Button>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+/* ── Custom Tooltip for Pie Chart ───────────────────── */
 
-      <TimerSidebar
-        activeProjectId={timer.projectId}
-        onSelect={handleSelectProject}
-      />
-
-      {lastRecord && (
-        <RecordSummaryDialog
-          open={showSummary}
-          onClose={() => { setShowSummary(false); setRecordNote(""); }}
-          projectName={lastRecord.projectName}
-          projectIcon={lastRecord.projectIcon}
-          projectColor={lastRecord.projectColor}
-          duration={lastRecord.duration}
-          mode={lastRecord.mode}
-          startTime={lastRecord.startTime}
-          endTime={lastRecord.endTime}
-          note={recordNote}
-          onNoteChange={setRecordNote}
-          onSave={handleSaveRecord}
-        />
-      )}
+function CustomTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: DistributionItem }> }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const d = payload[0].payload;
+  return (
+    <div className="rounded-xl bg-[#1A1A25] border border-[#2A2A3A] px-4 py-3 shadow-[0_0_20px_rgba(197,160,89,0.08)]">
+      <div className="flex items-center gap-2">
+        <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: d.projectColor }} />
+        <span className="text-sm font-medium text-[#E8E6F0]">{d.projectName}</span>
+      </div>
+      <p className="text-xs text-[#6B6880] mt-1">{formatDuration(d.duration)}</p>
     </div>
   );
 }
 
-export default function TimerPage() {
+/* ── StatCard ────────────────────────────────────────── */
+
+function StatCard({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center h-64"><div className="animate-pulse text-slate-400">加载中...</div></div>}>
-      <TimerContent />
-    </Suspense>
+    <Card className="flex items-center gap-4 p-6">
+      {icon}
+      <div>
+        <p className="text-xs text-[#6B6880]">{label}</p>
+        <p className="text-xl font-bold text-[#E8E6F0] font-timer tabular-nums">{value}</p>
+      </div>
+    </Card>
+  );
+}
+
+/* ── Skeleton ────────────────────────────────────────── */
+
+function SkeletonCard() {
+  return (
+    <div className="rounded-xl border border-[#1E1E2A] p-6 bg-[#111118] animate-pulse">
+      <div className="space-y-3">
+        <div className="h-3 w-10 bg-[#1E1E2A] rounded" />
+        <div className="h-6 w-20 bg-[#1E1E2A] rounded" />
+      </div>
+    </div>
+  );
+}
+
+function SkeletonChart() {
+  return (
+    <div className="rounded-xl border border-[#1E1E2A] p-6 bg-[#111118] animate-pulse">
+      <div className="h-3 w-24 bg-[#1E1E2A] rounded mb-6" />
+      <div className="mx-auto h-[200px] w-[200px] rounded-full bg-[#1E1E2A]" />
+    </div>
+  );
+}
+
+function SkeletonQuickEntry() {
+  return (
+    <div className="rounded-xl border border-[#1E1E2A] p-6 bg-[#111118] animate-pulse">
+      <div className="h-3 w-16 bg-[#1E1E2A] rounded mb-4" />
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="h-10 bg-[#1E1E2A] rounded-lg" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── Page ────────────────────────────────────────────── */
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const { projects, loadProjects } = useProjectStore();
+  const [stats, setStats] = useState<StatsCard | null>(null);
+  const [distribution, setDistribution] = useState<DistributionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const lastRecordTimestamp = useRefreshStore((s) => s.lastRecordTimestamp);
+
+  useEffect(() => {
+    loadProjects();
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      const s = await timeRecordRepo.getStats();
+      setStats(s);
+      const records = await timeRecordRepo.getAll();
+      const projectMap = new Map(projects.map((p) => [p.id, { name: p.name, color: p.color }]));
+      const today = new Date().toISOString().slice(0, 10);
+      const todayRecords = records.filter((r) => r.startTime.startsWith(today));
+      setDistribution(
+        (await import("@/lib/stats-utils")).calculateDistribution(todayRecords, projectMap),
+      );
+      setLoading(false);
+    })();
+  }, [projects, lastRecordTimestamp]);
+
+  const activeProjects = projects.filter((p) => !p.deletedAt && !p.isArchived);
+
+  /* loading state */
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-full gap-8 p-4 md:p-6">
+        <div className="w-full max-w-6xl space-y-6">
+          <div className="space-y-3">
+            <h1 className="text-2xl font-bold header-gradient">
+              <span className="inline-flex items-center gap-2" style={{ WebkitTextFillColor: "transparent" }}>
+                <PieChartIcon />
+                概览
+              </span>
+            </h1>
+            <div className="header-divider" />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <SkeletonCard key={i} />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <SkeletonChart />
+            <SkeletonQuickEntry />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* empty state */
+  if (!stats || (stats.today === 0 && stats.week === 0)) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-full p-4 md:p-6">
+        <EmptyState
+          icon="chart"
+          title="还没有数据"
+          description="创建项目并开始计时后，这里会展示你的专注统计"
+          action={{
+            label: "去创建项目",
+            onClick: () => router.push("/projects"),
+          }}
+        />
+      </div>
+    );
+  }
+
+  /* main content */
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className="flex flex-col items-center justify-center min-h-full gap-8 p-4 md:p-6"
+    >
+      <div className="w-full max-w-6xl space-y-8">
+        {/* header */}
+        <div className="space-y-3">
+          <h1 className="text-2xl font-bold header-gradient">
+            <span className="inline-flex items-center gap-2" style={{ WebkitTextFillColor: "transparent" }}>
+              <PieChartIcon />
+              概览
+            </span>
+          </h1>
+          <div className="header-divider" />
+        </div>
+
+        {/* stat cards */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
+          <StatCard icon={<SunIcon />} label="今日" value={formatDuration(stats.today)} />
+          <StatCard icon={<CalendarWeekIcon />} label="本周" value={formatDuration(stats.week)} />
+          <StatCard icon={<CalendarMonthIcon />} label="本月" value={formatDuration(stats.month)} />
+          <StatCard icon={<FlameIcon />} label="连续天数" value={`${stats.streak} 天`} />
+          <StatCard icon={<TrophyIcon />} label="最长单次" value={formatDuration(stats.longestSession)} />
+        </div>
+
+        {/* pie chart + quick entry */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+          {/* pie chart */}
+          <Card>
+            <h2 className="text-lg font-semibold mb-4 text-[#E8E6F0]">今日项目分布</h2>
+            {distribution.length > 0 ? (
+              <ResponsiveContainer width="100%" height={250}>
+                <PieChart>
+                  <defs>
+                    <filter id="pieShadow" x="-20%" y="-20%" width="140%" height="140%">
+                      <feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#000" floodOpacity="0.35" />
+                    </filter>
+                  </defs>
+                  <Pie
+                    data={distribution}
+                    dataKey="duration"
+                    nameKey="projectName"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={100}
+                    filter="url(#pieShadow)"
+                  >
+                    {distribution.map((d) => (
+                      <Cell key={d.projectId} fill={d.projectColor} />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip content={<CustomTooltip />} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="text-[#6B6880] text-sm text-center py-8">今日暂无记录</p>
+            )}
+          </Card>
+
+          {/* quick entry */}
+          <Card>
+            <h2 className="text-lg font-semibold mb-4 text-[#E8E6F0]">
+              <span className="inline-flex items-center gap-2">
+                <LightningIcon />
+                快捷入口
+              </span>
+            </h2>
+            {activeProjects.length > 0 ? (
+              <div className="space-y-2">
+                {activeProjects.slice(0, 5).map((p) => (
+                  <Button
+                    key={p.id}
+                    variant="ghost"
+                    size="md"
+                    className="w-full !justify-start !px-3 !py-2.5 h-auto"
+                    onClick={() => router.push(`/?projectId=${p.id}`)}
+                  >
+                    <ProjectIcon name={p.icon} color={p.color} size={20} />
+                    <span className="text-sm font-medium text-[#E8E6F0] flex-1 text-left">{p.name}</span>
+                    <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: p.color }} />
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[#6B6880] text-sm text-center py-8">暂无活跃项目</p>
+            )}
+          </Card>
+        </div>
+      </div>
+    </motion.div>
   );
 }

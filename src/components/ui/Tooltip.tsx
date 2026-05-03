@@ -14,9 +14,9 @@ export function Tooltip({ children, content }: TooltipProps) {
           <TooltipPrimitive.Portal>
             <TooltipPrimitive.Content side="top" align="center" sideOffset={4} asChild>
               <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
-                className="bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs px-2 py-1 rounded-md shadow-lg">
+                className="bg-[#E8E6F0] text-[#08080D] text-xs px-2 py-1 rounded-md shadow-lg">
                 {content}
-                <TooltipPrimitive.Arrow className="fill-slate-900 dark:fill-slate-100" />
+                <TooltipPrimitive.Arrow className="fill-[#E8E6F0]" />
               </motion.div>
             </TooltipPrimitive.Content>
           </TooltipPrimitive.Portal>

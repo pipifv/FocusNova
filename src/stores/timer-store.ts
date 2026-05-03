@@ -8,6 +8,7 @@ interface TimerState {
   startTime: number | null; elapsedBeforePause: number;
   pomodoroWorkDuration: number; pomodoroBreakDuration: number;
   start: (projectId: string, projectName: string, mode: TimerMode) => void;
+  switchProject: (projectId: string, projectName: string) => void;
   pause: () => void; resume: () => void;
   stop: () => { projectId: string; duration: number; mode: TimerMode } | null;
   tick: (now: number) => { elapsed: number; phaseDuration: number };
@@ -27,6 +28,8 @@ export const useTimerStore = create<TimerState>()(persist(
       status: "running", projectId, projectName, mode,
       startTime: Date.now(), elapsedBeforePause: 0, pomodoroPhase: "work",
     }),
+
+    switchProject: (projectId, projectName) => set({ projectId, projectName }),
 
     pause: () => {
       const s = get();
@@ -72,7 +75,7 @@ export const useTimerStore = create<TimerState>()(persist(
     }),
   }),
   {
-    name: "focusnova-timer-state",
+    name: "mindnova-timer-state",
     partialize: (state) => ({ status: state.status, projectId: state.projectId, projectName: state.projectName, mode: state.mode, pomodoroPhase: state.pomodoroPhase, startTime: state.startTime, elapsedBeforePause: state.elapsedBeforePause }),
   }
 ));

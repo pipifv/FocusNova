@@ -17,12 +17,12 @@ export function Dialog({ open, onOpenChange, trigger, children }: DialogProps) {
           <DialogPrimitive.Portal forceMount>
             <DialogPrimitive.Overlay asChild>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
+                className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
             </DialogPrimitive.Overlay>
             <DialogPrimitive.Content asChild>
               <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
                 transition={{ duration: 0.15 }}
-                className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 max-w-md w-[calc(100%-2rem)] rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl">
+                className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 max-w-md w-[calc(100%-2rem)] rounded-xl border border-[#1E1E2A] bg-[#111118] p-6 shadow-xl">
                 {children}
               </motion.div>
             </DialogPrimitive.Content>
@@ -36,8 +36,8 @@ export function Dialog({ open, onOpenChange, trigger, children }: DialogProps) {
 export function DialogHeader({ title, description }: { title: string; description?: string }) {
   return (
     <div className="mb-4">
-      <DialogPrimitive.Title className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</DialogPrimitive.Title>
-      {description && <DialogPrimitive.Description className="text-sm text-slate-500 dark:text-slate-400 mt-1">{description}</DialogPrimitive.Description>}
+      <DialogPrimitive.Title className="text-lg font-semibold text-[#E8E6F0]">{title}</DialogPrimitive.Title>
+      {description && <DialogPrimitive.Description className="text-sm text-[#6B6880] mt-1">{description}</DialogPrimitive.Description>}
     </div>
   );
 }

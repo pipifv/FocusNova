@@ -4,14 +4,14 @@ import { AppShell } from "@/components/layout/AppShell";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FocusNova",
-  description: "项目化专注计时，让每一次专注都点亮一颗星球",
+  title: "MindNova",
+  description: "项目化专注计时，让每一次专注都化作星辰",
   manifest: "/manifest.json",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "FocusNova" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "MindNova" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F172A",
+  themeColor: "#08080D",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,

@@ -2,12 +2,17 @@ export type PlanetPreset = "MERCURY" | "VENUS" | "EARTH" | "MARS" | "JUPITER" | 
 export type TimerMode = "STOPWATCH" | "POMODORO";
 export type TimerStatus = "idle" | "running" | "paused";
 export type PomodoroPhase = "work" | "break";
-export type Theme = "light" | "dark" | "auto";
+export type Theme = "dark";
+
+export interface PomodoroPreset {
+  id: string; workMinutes: number; breakMinutes: number;
+}
 
 export interface ProjectRow {
   id: string; parentId: string | null; name: string; description: string;
   color: string; icon: string; isArchived: boolean; sortOrder: number;
   planetPreset: PlanetPreset; planetColor: string; totalFocusSeconds: number;
+  pomodoroPresets: PomodoroPreset[];
   deletedAt: string | null; createdAt: string; updatedAt: string;
 }
 

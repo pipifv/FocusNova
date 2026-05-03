@@ -13,7 +13,7 @@ export function computePlanetState(totalFocusSeconds: number): PlanetComputedSta
   const totalHours = totalFocusSeconds / 3600;
   const level = PLANET_LEVELS.find(l => totalHours >= l.minHours && totalHours < l.maxHours) ?? PLANET_LEVELS[5];
   const radius = Math.min(1.0 * Math.pow(1.05, totalHours / 10), 3.0);
-  const starCount = Math.min(Math.floor(totalHours), 200);
+  const starCount = Math.min(Math.ceil(totalHours), 300);
   const progress = level.maxHours === Infinity ? 0.95 : (totalHours - level.minHours) / (level.maxHours - level.minHours);
   return { totalHours, level, radius, starCount, progress };
 }

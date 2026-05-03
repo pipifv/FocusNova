@@ -7,7 +7,7 @@ export function useTimerSync() {
   const getSnapshot = useTimerStore(s => s.getSnapshot);
 
   useEffect(() => {
-    const channel = new BroadcastChannel("focusnova:timer-channel");
+    const channel = new BroadcastChannel("mindnova:timer-channel");
     channel.onmessage = (event) => {
       const { type, payload } = event.data;
       if (type === "STATE_CHANGE") syncFromPeer(payload);

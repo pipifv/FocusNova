@@ -12,9 +12,10 @@ export const projectRepo = {
     await db.projects.add({
       id, parentId: data.parentId ?? null, name: data.name ?? "新项目",
       description: data.description ?? "", color: data.color ?? "#6366F1",
-      icon: data.icon ?? "📁", isArchived: false, sortOrder: data.sortOrder ?? 0,
+      icon: data.icon ?? "circle", isArchived: false, sortOrder: data.sortOrder ?? 0,
       planetPreset: data.planetPreset ?? "MERCURY", planetColor: data.planetColor ?? data.color ?? "#6366F1",
-      totalFocusSeconds: 0, deletedAt: null, createdAt: now, updatedAt: now,
+      totalFocusSeconds: 0, pomodoroPresets: data.pomodoroPresets ?? [],
+      deletedAt: null, createdAt: now, updatedAt: now,
     });
     return id;
   },
@@ -24,8 +25,20 @@ export const projectRepo = {
   },
 
   async softDelete(id: string): Promise<void> {
+    const project = await db.projects.get(id);
+    if (!project) return;
     const children = await db.projects.filter(p => p.parentId === id && !p.deletedAt).toArray();
     const now = new Date().toISOString();
+    // Merge subproject focus time into parent if this is a child
+    if (project.parentId) {
+      const parent = await db.projects.get(project.parentId);
+      if (parent && !parent.deletedAt) {
+        await db.projects.update(project.parentId, {
+          totalFocusSeconds: parent.totalFocusSeconds + project.totalFocusSeconds,
+          updatedAt: now,
+        });
+      }
+    }
     await db.projects.update(id, { deletedAt: now, updatedAt: now });
     for (const child of children) await db.projects.update(child.id, { deletedAt: now, updatedAt: now });
   },
